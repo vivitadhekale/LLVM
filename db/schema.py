@@ -12,22 +12,43 @@ def create_tables(conn):
     CREATE TABLE IF NOT EXISTS functions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     repo_id INTEGER,
-    name TEXT,
+    file_id INTEGER,
+
+    -- Identity
+    name TEXT,                      -- Fully qualified + overload signature
     return_type TEXT,
+    parameters TEXT,
+
+    -- Template & C++20
+    template_parameters TEXT,
+    concepts TEXT,
+    is_template INTEGER DEFAULT 0,
+
+    -- C++ modifiers
+    access TEXT,
+    is_static INTEGER,
+    is_const INTEGER,
+
+    -- Location
     line INTEGER,
+
+    -- Impact metrics
     severity_score REAL DEFAULT 0,
     fan_in INTEGER DEFAULT 0,
     fan_out INTEGER DEFAULT 0
-    )
+    );
     """)
 
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS classes (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        repo_id INTEGER,
-        name TEXT,
-        line INTEGER
-    )
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    repo_id INTEGER,
+    file_id INTEGER,
+
+    name TEXT,
+    kind TEXT,          -- class / struct / enum / class_template / specialization
+    line INTEGER
+    );
     """)
 
     cursor.execute("""
@@ -45,13 +66,13 @@ def create_tables(conn):
     """)
 
     cursor.execute("""
-    CREATE TABLE IF NOT EXISTS includes (
+    CREATE TABLE IF NOT EXISTS file_includes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     repo_id INTEGER,
-    source_file TEXT,
-    target_file TEXT,
-    is_system INTEGER,
-    line INTEGER
+    source_file_id INTEGER,
+    target_file_id INTEGER,
+    include_type TEXT,
+    UNIQUE(repo_id, source_file_id, target_file_id)
 );
     """)
 
@@ -89,4 +110,15 @@ def create_tables(conn):
     )
     """)
 
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    repo_id INTEGER,
+    path TEXT,
+    severity_score REAL DEFAULT 0,
+    UNIQUE(repo_id, path)
+    );
+
+    """)
+    
     conn.commit()

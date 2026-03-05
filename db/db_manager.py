@@ -19,17 +19,66 @@ class DBManager:
         cursor = self.conn.cursor()
 
         if table == "functions":
-            cursor.executemany(
-                "INSERT INTO functions (repo_id, name, return_type, line) VALUES (?, ?, ?, ?)",
-                [(repo_id, d["name"], d["return_type"], d["line"]) for d in data_list]
-            )
 
+            cursor.executemany("""
+            INSERT INTO functions(
+            repo_id,
+            file_id,
+            name,
+            return_type,
+            parameters,
+            template_parameters,
+            concepts,
+            is_template,
+            access,
+            is_static,
+            is_const,
+            line
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+            (
+                repo_id,
+                d["file_id"],
+                d["name"],
+                d.get("return_type"),
+                d.get("parameters"),
+                d.get("template_parameters"),
+                d.get("concepts"),
+                d.get("is_template", 0),
+                d.get("access"),
+                d.get("is_static"),
+                d.get("is_const"),
+                d["line"]
+            )
+            for d in data_list
+        ]
+    )
         elif table == "classes":
             cursor.executemany(
-                "INSERT INTO classes (repo_id, name, line) VALUES (?, ?, ?)",
-                [(repo_id, d["name"], d["line"]) for d in data_list]
+        """
+        INSERT INTO classes
+        (
+            repo_id,
+            file_id,
+            name,
+            kind,
+            line
+        )
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        [
+            (
+                repo_id,
+                d["file_id"],
+                d["name"],
+                d.get("kind"),
+                d["line"]
             )
-
+            for d in data_list
+        ]
+    )
         elif table == "variables":
             cursor.executemany(
                 """
@@ -52,24 +101,18 @@ class DBManager:
         ]
             )
 
-        elif table == "includes":
+        elif table == "file_includes":
             cursor.executemany(
-                """
-        INSERT INTO includes
-        (repo_id, source_file, target_file, is_system, line)
-        VALUES (?, ?, ?, ?, ?)
-        """,
-        [
-            (
-                repo_id,
-                d["source_file"],
-                d["target_file"],
-                d["is_system"],
-                d["line"]
-            )
-            for d in data_list
-        ]
-            )
+            """
+                INSERT OR IGNORE INTO file_includes
+                (repo_id, source_file_id, target_file_id, include_type)
+                VALUES (?, ?, ?, ?)
+                """,
+            [
+                (repo_id, d["source_file_id"], d["target_file_id"], d["include_type"])
+                for d in data_list
+            ]
+        )
 
         elif table == "namespaces":
             cursor.executemany(
@@ -94,5 +137,18 @@ class DBManager:
                 "INSERT INTO function_calls (repo_id, caller, callee) VALUES (?, ?, ?)",
                 [(repo_id, d["caller"], d["callee"]) for d in data_list]
             )
+        
+        elif table == "files":
+            cursor.executemany(
+        """
+        INSERT OR IGNORE INTO files (repo_id, path)
+        VALUES (?, ?)
+        """,
+        [(repo_id, d["path"]) for d in data_list]
+    )
+
 
         self.conn.commit()
+
+    def close(self):
+        self.conn.close()
